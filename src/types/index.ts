@@ -10,13 +10,33 @@ export type SocialPlatform =
 
 export type DiscordStatus = 'online' | 'idle' | 'dnd' | 'offline';
 
+/** Colour adjustments, applied in this order like CSS filters. 1 = unchanged. */
+export interface ImageFilters {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+}
+
+export type RingStyle = 'none' | 'solid' | 'gradient';
+
+/** Decorative ring drawn inside the edge of the circular avatar. */
+export interface AvatarRing {
+  style: RingStyle;
+  color: string;
+  color2: string;
+  /** Thickness as a percentage of the avatar diameter. */
+  width: number;
+}
+
 export interface ImageAdjustments {
-  zoom: number; // 0.5 to 3
-  x: number; // offset in px or %
-  y: number; // offset in px or %
+  zoom: number; // 0.5 to 4
+  x: number; // offset in % of the avatar size
+  y: number; // offset in % of the avatar size
   rotation: number; // in degrees
   flipHorizontal: boolean;
   backgroundColor: string;
+  filters: ImageFilters;
+  ring: AvatarRing;
 }
 
 export interface UserProfileData {

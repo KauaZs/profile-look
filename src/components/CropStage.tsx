@@ -3,6 +3,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Move } from 'lucide-react';
 import type { ImageAdjustments } from '../types';
+import { cssFilter } from '../utils/geometry';
+import { RingOverlay } from './AvatarRenderer';
 
 interface CropStageProps {
   imageSrc: string;
@@ -11,7 +13,7 @@ interface CropStageProps {
 }
 
 export const MIN_ZOOM = 0.5;
-export const MAX_ZOOM = 4;
+export const MAX_ZOOM = 6;
 const MAX_OFFSET = 150;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -139,9 +141,11 @@ export const CropStage: React.FC<CropStageProps> = ({ imageSrc, adjustments, onA
           alt="Foto sendo enquadrada"
           draggable={false}
           className="max-w-none origin-center will-change-transform"
-          style={{ width: '100%', height: '100%', objectFit: 'contain', transform }}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', transform, filter: cssFilter(adjustments.filters) }}
         />
       </div>
+
+      <RingOverlay ring={adjustments.ring} />
 
       {/* Dim outside the circle + guides */}
       <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>

@@ -1,4 +1,6 @@
 import type { ImageAdjustments } from '../types';
+import { clamp, containSize, imageToAvatar } from './geometry';
+import { detectFaceML, type FaceResult } from './faceDetection';
 
 /** Box in normalized image coordinates (0..1). */
 export interface Box {
@@ -11,25 +13,29 @@ export interface Box {
 export type DetectionMethod = 'face' | 'skin' | 'subject' | 'center';
 
 export interface Detection {
+  /** Head (or subject) box, normalized. For ML faces it is in the face's upright frame. */
   box: Box;
   method: DetectionMethod;
   imageWidth: number;
   imageHeight: number;
+  /** Landmark data when a neural-network face detection succeeded. */
+  face?: FaceResult;
 }
 
-export interface AutoFrameResult {
-  adjustments: ImageAdjustments;
-  detection: Detection;
+export interface FramingOptions {
+  /** Rotate the photo so the eyes are level (only with landmark detection). */
+  straighten?: boolean;
+  /** Larger tilts are assumed to be intentional and left alone. Default 12°. */
+  maxStraighten?: number;
+  /** Keep the current rotation instead of resetting/straightening it. */
+  keepRotation?: boolean;
 }
 
-const MAX_ZOOM = 4;
 // Analysis resolution: short side ~200px, long side capped at 400px.
 const ANALYSIS_MIN_SIDE = 200;
 const ANALYSIS_MAX_SIDE = 400;
 
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-
-const loadImage = (src: string) =>
+export const loadImage = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -345,81 +351,128 @@ function detectSubject(px: { data: Uint8ClampedArray; w: number; h: number }): B
 // 3. Turn a box into adjustments
 // ---------------------------------------------------------------------------
 
+const MAX_AUTO_ZOOM = 6;
+const MIN_SOURCE_PX = 240;
+
 /**
- * Computes zoom/offset so `box` sits nicely inside the circular avatar.
- * Uses the same model as AvatarRenderer: the image is drawn with
- * object-fit: contain inside a square of side S, then scaled by `zoom` and
- * translated by (x%, y%) of S.
+ * Moves the translation `want` (avatar units) as little as possible so the
+ * avatar circle stays fully covered by the (scaled, rotated) photo. Only the
+ * circle matters: every network crops the picture to a circle, so the square's
+ * corners may show the background colour.
  */
-export function framingForBox(
+function keepCovered(want: { x: number; y: number }, zoom: number, rotation: number, dw: number, dh: number) {
+  const t = (rotation * Math.PI) / 180;
+  const cos = Math.cos(t);
+  const sin = Math.sin(t);
+  // Avatar centre in the photo's own (unrotated, unscaled) frame.
+  const qx = -want.x / zoom;
+  const qy = -want.y / zoom;
+  let u = qx * cos + qy * sin;
+  let v = -qx * sin + qy * cos;
+  // The circle (radius 0.5/zoom there) must stay inside the photo rectangle.
+  const r = 0.5 / zoom;
+  const mu = Math.max(0, dw / 2 - r);
+  const mv = Math.max(0, dh / 2 - r);
+  u = clamp(u, -mu, mu);
+  v = clamp(v, -mv, mv);
+  // Back to a translation.
+  return { x: -zoom * (u * cos - v * sin), y: -zoom * (u * sin + v * cos) };
+}
+
+/** Rotation (degrees) that levels the eyes, or 0 if not needed / unknown. */
+export function straightenAngle(detection: Detection, flipHorizontal: boolean, maxAngle = 12) {
+  const roll = detection.face?.roll;
+  if (roll === undefined || Math.abs(roll) < 1.5 || Math.abs(roll) > maxAngle) return 0;
+  // A mirrored photo tilts the other way.
+  return Math.round(flipHorizontal ? roll : -roll);
+}
+
+/**
+ * Computes zoom/offset (and optionally rotation) so the detected head or
+ * subject sits nicely inside the circular avatar, using the shared geometry
+ * model from ./geometry.
+ */
+export function framingFor(
   detection: Detection,
   base: ImageAdjustments,
+  options: FramingOptions = {},
 ): ImageAdjustments {
   const { box, method, imageWidth, imageHeight } = detection;
-  const landscape = imageWidth >= imageHeight;
-  const dw = landscape ? 1 : imageWidth / imageHeight;
-  const dh = landscape ? imageHeight / imageWidth : 1;
+  const { dw, dh } = containSize(imageWidth, imageHeight);
+  const rotation = options.keepRotation
+    ? base.rotation
+    : options.straighten
+      ? straightenAngle(detection, base.flipHorizontal, options.maxStraighten ?? 12)
+      : 0;
 
-  // Clip the box to the image.
-  const x0 = clamp(box.x, 0, 1);
-  const y0 = clamp(box.y, 0, 1);
-  const x1 = clamp(box.x + box.w, 0, 1);
-  const y1 = clamp(box.y + box.h, 0, 1);
-  const bw = Math.max(0.02, x1 - x0) * dw;
-  const bh = Math.max(0.02, y1 - y0) * dh;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  // Box size in avatar units at zoom 1 (ML boxes are already upright).
+  const bw = Math.max(0.02, Math.min(box.w, 1)) * dw;
+  const bh = Math.max(0.02, Math.min(box.h, 1)) * dh;
 
   const isHead = method === 'face' || method === 'skin';
-  // Heads: fill ~60% of the circle height, sitting a little above centre so
-  // the chin and some shoulders stay visible. Other subjects: fit with margin.
-  const target = isHead ? Math.min(0.6 / bh, 0.76 / bw) : 0.86 / Math.max(bw, bh);
-  const targetY = isHead ? -0.03 : 0;
+  // Heads fill ~62% of the circle height and sit slightly above the centre,
+  // so the chin and a bit of the shoulders stay visible. Other subjects fit
+  // with some margin.
+  const target = isHead ? Math.min(0.62 / bh, 0.78 / bw) : 0.86 / Math.max(bw, bh);
+  const targetY = isHead ? -0.035 : 0;
 
-  // Never leave empty bands around the photo.
+  // The photo must cover the circle (at any rotation), and we don't zoom in so
+  // far that fewer than ~240 source pixels cover the avatar (it would blur).
   const coverZoom = 1 / Math.min(dw, dh);
-  const zoom = clamp(target, coverZoom, MAX_ZOOM);
+  const maxZoom = Math.max(coverZoom, Math.min(MAX_AUTO_ZOOM, Math.max(imageWidth, imageHeight) / MIN_SOURCE_PX));
+  const zoom = clamp(target, coverZoom, maxZoom);
 
-  const maxX = Math.max(0, (zoom * dw) / 2 - 0.5);
-  const maxY = Math.max(0, (zoom * dh) / 2 - 0.5);
-  const x = clamp(-zoom * (cx - 0.5) * dw, -maxX, maxX);
-  const y = clamp(targetY - zoom * (cy - 0.5) * dh, -maxY, maxY);
+  const p = imageToAvatar(cx, cy, { zoom, x: 0, y: 0, rotation, flipHorizontal: base.flipHorizontal }, imageWidth, imageHeight);
+  const { x, y } = keepCovered({ x: -p.x, y: targetY - p.y }, zoom, rotation, dw, dh);
 
   return {
     ...base,
     zoom: Math.round(zoom * 100) / 100,
     x: Math.round(x * 1000) / 10,
     y: Math.round(y * 1000) / 10,
-    rotation: 0,
-    flipHorizontal: base.flipHorizontal,
+    rotation,
   };
 }
 
-export async function detect(imageSrc: string): Promise<Detection> {
-  const img = await loadImage(imageSrc);
+/** Runs the detectors from most to least reliable. */
+export async function detectInImage(img: HTMLImageElement): Promise<Detection> {
   const imageWidth = img.naturalWidth;
   const imageHeight = img.naturalHeight;
 
-  const native = await detectNativeFace(img);
-  if (native) return { box: native, method: 'face', imageWidth, imageHeight };
+  let mlRan = false;
+  try {
+    const face = await detectFaceML(img);
+    mlRan = true;
+    if (face) return { box: face.head, method: 'face', imageWidth, imageHeight, face };
+  } catch (err) {
+    console.warn('Detecção por IA indisponível, usando método alternativo.', err);
+    const native = await detectNativeFace(img);
+    if (native) return { box: native, method: 'face', imageWidth, imageHeight };
+  }
 
   const px = readPixels(img);
   if (!px) return { box: { x: 0.15, y: 0.1, w: 0.7, h: 0.7 }, method: 'center', imageWidth, imageHeight };
 
-  const skin = detectSkinHead(px);
-  if (skin) return { box: skin, method: 'skin', imageWidth, imageHeight };
+  // The skin-tone heuristic is only a fallback for when the neural network
+  // can't run: if it ran and found no face, trust it (pets, logos, objects).
+  if (!mlRan) {
+    const skin = detectSkinHead(px);
+    if (skin) return { box: skin, method: 'skin', imageWidth, imageHeight };
+  }
 
   return { box: detectSubject(px), method: 'subject', imageWidth, imageHeight };
 }
 
-export async function autoFrame(imageSrc: string, base: ImageAdjustments): Promise<AutoFrameResult> {
-  const detection = await detect(imageSrc);
-  return { detection, adjustments: framingForBox(detection, base) };
+export function detectionLabel(d: Detection) {
+  if (d.face && d.face.faceCount > 1) return `${d.face.faceCount} rostos · enquadrado o principal`;
+  return DETECTION_LABEL[d.method];
 }
 
 export const DETECTION_LABEL: Record<DetectionMethod, string> = {
   face: 'Rosto detectado',
-  skin: 'Rosto detectado',
+  skin: 'Rosto provável detectado',
   subject: 'Assunto principal detectado',
   center: 'Centralizado',
 };

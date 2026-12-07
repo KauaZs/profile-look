@@ -1,4 +1,4 @@
-import type { ImageAdjustments, PresetAvatar, UserProfileData } from '../types';
+import type { ImageAdjustments, ImageFilters, PresetAvatar, UserProfileData } from '../types';
 
 export const DEFAULT_ADJUSTMENTS: ImageAdjustments = {
   zoom: 1,
@@ -7,7 +7,28 @@ export const DEFAULT_ADJUSTMENTS: ImageAdjustments = {
   rotation: 0,
   flipHorizontal: false,
   backgroundColor: '#000000',
+  filters: { brightness: 1, contrast: 1, saturation: 1 },
+  ring: { style: 'none', color: '#8b5cf6', color2: '#f59e0b', width: 4 },
 };
+
+/** Only the framing part of the adjustments (keeps colours, ring and background). */
+export const resetFraming = (a: ImageAdjustments): ImageAdjustments => ({
+  ...a,
+  zoom: 1,
+  x: 0,
+  y: 0,
+  rotation: 0,
+  flipHorizontal: false,
+});
+
+export const FILTER_PRESETS: { id: string; name: string; filters: ImageFilters }[] = [
+  { id: 'original', name: 'Original', filters: { brightness: 1, contrast: 1, saturation: 1 } },
+  { id: 'vivid', name: 'Vívido', filters: { brightness: 1.02, contrast: 1.12, saturation: 1.35 } },
+  { id: 'soft', name: 'Suave', filters: { brightness: 1.06, contrast: 0.9, saturation: 0.9 } },
+  { id: 'drama', name: 'Dramático', filters: { brightness: 0.95, contrast: 1.3, saturation: 1.1 } },
+  { id: 'mono', name: 'P&B', filters: { brightness: 1.03, contrast: 1.15, saturation: 0 } },
+  { id: 'fade', name: 'Desbotado', filters: { brightness: 1.08, contrast: 0.8, saturation: 0.7 } },
+];
 
 export const PRESET_AVATARS: PresetAvatar[] = [
   {

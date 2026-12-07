@@ -21,10 +21,20 @@ O **Profile Look** resolve esse problema simulando a UI exata de cada plataforma
   - **Multi-View (Todas as Redes)**: Visualização simultânea em 6 redes para garantir que o mesmo corte funcione em todas.
 
 - **✨ Modo Automático**:
-  - Detecta o rosto (ou o assunto principal, para pets, logos e ilustrações) e enquadra sozinho.
-  - Mostra o resultado em todas as redes em sequência, no estilo Stories: toque para avançar/voltar, segure para pausar, setas e Esc no teclado.
-  - Usa a detecção de rosto nativa do navegador quando existe; senão, uma análise local de tom de pele e contraste. Nada sai do seu computador.
-  - Dá para desfazer ou abrir qualquer rede para ajuste fino.
+  - Detecta o rosto com uma rede neural leve (TinyFaceDetector + 68 pontos faciais), servida pelo próprio site e executada no navegador.
+  - Enquadra sozinho ao enviar a foto e endireita cabeças levemente inclinadas (com "Desfazer").
+  - Sem rosto (pets, logos, objetos), centraliza o assunto principal.
+  - Prévia estilo Stories passando por todas as redes: toque para avançar/voltar, segure para pausar.
+
+- **🩺 Verificação Automática ao vivo**:
+  - Avisa enquanto você ajusta: rosto cortado pelo círculo, rosto pequeno ou fora do centro, cabeça inclinada, resolução baixa, status do Discord cobrindo o rosto e moldura #OpenToWork cobrindo o queixo.
+  - Botão "Corrigir" / "Endireitar" em cada aviso.
+
+- **🎨 Estilo (com modos automáticos)**:
+  - Filtros de cor (Vívido, Suave, Dramático, P&B, Desbotado) e **Auto**, que corrige brilho, contraste e saturação a partir do histograma da foto; ajuste fino opcional.
+  - Anel sólido ou em degradê em volta da foto, com cores sugeridas a partir da própria imagem.
+  - Fundo automático com a cor das bordas da foto e paleta extraída da imagem.
+  - "Estilo automático" aplica tudo de uma vez. Filtros e anel saem também no download.
 
 - **🎛️ Ajustes de Enquadramento**:
   - **Arrastar e Posicionar**: Ajuste livre nos eixos X e Y.
