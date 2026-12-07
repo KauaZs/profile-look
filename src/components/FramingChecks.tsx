@@ -58,7 +58,7 @@ export const FramingChecks: React.FC<FramingChecksProps> = ({ checks, isAnalyzin
       </button>
 
       {visible.length > 0 && (
-        <ul className="px-4 sm:px-5 pb-3 flex flex-col gap-1.5">
+        <ul className="stagger px-4 sm:px-5 pb-3 flex flex-col gap-1.5">
           {visible.map((c) => (
             <li
               key={c.id}

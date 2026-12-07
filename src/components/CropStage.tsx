@@ -6,10 +6,24 @@ import type { ImageAdjustments } from '../types';
 import { cssFilter } from '../utils/geometry';
 import { RingOverlay } from './AvatarRenderer';
 
+/** Detected face, in centred avatar units (see utils/geometry). */
+export interface FaceMarker {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation: number;
+}
+
 interface CropStageProps {
   imageSrc: string;
   adjustments: ImageAdjustments;
   onAdjustmentsChange: (next: ImageAdjustments) => void;
+  /** Shows the scanning animation. */
+  isScanning?: boolean;
+  /** Face found by the automatic framing; flashes when `markerKey` changes. */
+  marker?: FaceMarker | null;
+  markerKey?: number;
 }
 
 export const MIN_ZOOM = 0.5;
@@ -23,7 +37,14 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
  * nudge. Offsets are stored as a percentage of the avatar box, which is the
  * same unit AvatarRenderer and the canvas export use.
  */
-export const CropStage: React.FC<CropStageProps> = ({ imageSrc, adjustments, onAdjustmentsChange }) => {
+export const CropStage: React.FC<CropStageProps> = ({
+  imageSrc,
+  adjustments,
+  onAdjustmentsChange,
+  isScanning = false,
+  marker,
+  markerKey = 0,
+}) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const adjRef = useRef(adjustments);
   const changeRef = useRef(onAdjustmentsChange);
@@ -140,7 +161,7 @@ export const CropStage: React.FC<CropStageProps> = ({ imageSrc, adjustments, onA
           src={imageSrc}
           alt="Foto sendo enquadrada"
           draggable={false}
-          className="max-w-none origin-center will-change-transform"
+          className="avatar-img max-w-none origin-center will-change-transform"
           style={{ width: '100%', height: '100%', objectFit: 'contain', transform, filter: cssFilter(adjustments.filters) }}
         />
       </div>
@@ -169,8 +190,45 @@ export const CropStage: React.FC<CropStageProps> = ({ imageSrc, adjustments, onA
         </g>
       </svg>
 
+      {/* Scanning while the photo is analysed */}
+      {isScanning && (
+        <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
+          <div className="absolute inset-0 bg-violet-500/[0.06]" />
+          <div className="scan-line absolute inset-x-0 top-0 h-1/2">
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-violet-400/25" />
+            <div className="absolute inset-x-0 bottom-0 h-px bg-violet-300 shadow-[0_0_12px_2px_rgba(167,139,250,0.8)]" />
+          </div>
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur px-3 py-1.5 text-[11px] font-medium text-violet-100 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+            Procurando o rosto…
+          </div>
+        </div>
+      )}
+
+      {/* Face marker after automatic framing */}
+      {marker && markerKey > 0 && (
+        <div
+          key={markerKey}
+          className="absolute pointer-events-none"
+          aria-hidden
+          style={{
+            left: `${(0.5 + marker.x - marker.w / 2) * 100}%`,
+            top: `${(0.5 + marker.y - marker.h / 2) * 100}%`,
+            width: `${marker.w * 100}%`,
+            height: `${marker.h * 100}%`,
+            transform: `rotate(${marker.rotation}deg)`,
+          }}
+        >
+          <div className="face-mark absolute inset-0">
+            {['top-0 left-0 border-t-2 border-l-2 rounded-tl-lg', 'top-0 right-0 border-t-2 border-r-2 rounded-tr-lg', 'bottom-0 left-0 border-b-2 border-l-2 rounded-bl-lg', 'bottom-0 right-0 border-b-2 border-r-2 rounded-br-lg'].map((c) => (
+              <span key={c} className={`absolute w-[18%] h-[18%] border-violet-300 drop-shadow-[0_0_6px_rgba(167,139,250,0.9)] ${c}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* First-use hint */}
-      {!hasInteracted && (
+      {!hasInteracted && !isScanning && (
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur px-3 py-1.5 text-[11px] font-medium text-white pointer-events-none whitespace-nowrap">
           <Move className="w-3.5 h-3.5" />
           Arraste para mover · role para zoom

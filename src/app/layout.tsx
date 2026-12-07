@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import './globals.css';
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'Profile Look • Simulador de Foto de Perfil em Redes Sociais',
@@ -29,8 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={inter.className}>
-      <body className="bg-[#09090b] text-zinc-100 antialiased selection:bg-violet-500/40 selection:text-white">
+    <html lang="pt-BR" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="font-ui bg-[#09090b] text-zinc-100 antialiased selection:bg-violet-500/40 selection:text-white">
         {children}
       </body>
     </html>

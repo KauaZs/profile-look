@@ -21,6 +21,7 @@ import type { ImageAdjustments, UserProfileData, DiscordStatus } from '../types'
 import { PRESET_AVATARS, resetFraming } from '../constants/presets';
 import type { ImageAnalysis } from '../hooks/useImageAnalysis';
 import { detectionLabel } from '../utils/autoFrame';
+import { faceMarkerFor } from '../utils/checks';
 import { CropStage, MIN_ZOOM, MAX_ZOOM } from './CropStage';
 import { StylePanel } from './StylePanel';
 
@@ -40,6 +41,8 @@ interface PhotoEditorProps {
   onProfileChange: (newProfile: UserProfileData) => void;
   activeTab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
+  /** Increments when automatic framing runs, to flash the face marker. */
+  markerKey: number;
 }
 
 const DISCORD_STATUSES: { id: DiscordStatus; label: string; color: string }[] = [
@@ -73,6 +76,7 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
   onProfileChange,
   activeTab,
   onTabChange,
+  markerKey,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showPresets, setShowPresets] = useState(false);
@@ -160,15 +164,23 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
 
       {/* Step 2: tabs */}
       <div className="p-4 sm:p-5 flex flex-col gap-5">
-        <div role="tablist" className="grid grid-cols-3 gap-1 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800/80">
+        <div role="tablist" className="relative grid grid-cols-3 gap-1 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800/80">
+          <span
+            aria-hidden
+            className="seg-indicator absolute top-1 bottom-1 left-1 rounded-lg bg-zinc-800 shadow-sm ring-1 ring-white/[0.06]"
+            style={{
+              width: 'calc((100% - 1rem) / 3)',
+              transform: `translateX(calc(${tabs.findIndex((t) => t.id === activeTab)} * (100% + 0.25rem)))`,
+            }}
+          />
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               role="tab"
               aria-selected={activeTab === id}
               onClick={() => onTabChange(id)}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-all ${
-                activeTab === id ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
+              className={`relative flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                activeTab === id ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -177,6 +189,7 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
           ))}
         </div>
 
+        <div key={activeTab} className="swap-in flex flex-col gap-5">
         {activeTab === 'enquadrar' && (
           <>
             {/* Auto-frame */}
@@ -200,7 +213,14 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
               </button>
             </div>
 
-            <CropStage imageSrc={imageSrc} adjustments={adjustments} onAdjustmentsChange={onAdjustmentsChange} />
+            <CropStage
+              imageSrc={imageSrc}
+              adjustments={adjustments}
+              onAdjustmentsChange={onAdjustmentsChange}
+              isScanning={isAnalyzing}
+              marker={faceMarkerFor(analysis?.detection ?? null, adjustments)}
+              markerKey={markerKey}
+            />
 
             {/* Zoom */}
             <div>
@@ -372,6 +392,7 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Download, Check, Loader2, ImageDown, ShieldCheck, Sparkles, Play } from 'lucide-react';
 import type { SocialPlatform, ImageAdjustments, UserProfileData } from '../types';
 import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS, DEFAULT_ADJUSTMENTS, resetFraming } from '../constants/presets';
 import { Header } from '../components/Header';
+import { Hero } from '../components/Hero';
 import { NetworkSelector } from '../components/NetworkSelector';
 import { PhotoEditor, type EditorTab } from '../components/PhotoEditor';
 import { FramingChecks } from '../components/FramingChecks';
@@ -64,6 +65,22 @@ export default function Home() {
     srcRef.current = imageSrc;
   });
 
+  const [markerKey, setMarkerKey] = useState(0);
+  const glideTimer = useRef<number | undefined>(undefined);
+
+  /**
+   * Applies adjustments made by an automatic action with a short glide (the
+   * photo slides to its new framing) and optionally flashes the face marker.
+   */
+  const applyAnimated = useCallback((next: ImageAdjustments, markFace = false) => {
+    const root = document.documentElement;
+    root.setAttribute('data-framing-anim', '');
+    window.clearTimeout(glideTimer.current);
+    glideTimer.current = window.setTimeout(() => root.removeAttribute('data-framing-anim'), 750);
+    setAdjustments(next);
+    if (markFace) setMarkerKey((k) => k + 1);
+  }, []);
+
   const closeToast = useCallback(() => setToast(null), []);
   const notify = useCallback((message: string, detail: string | undefined, undoTo?: ImageAdjustments) => {
     setToast({
@@ -71,9 +88,9 @@ export default function Home() {
       message,
       detail,
       actionLabel: undoTo ? 'Desfazer' : undefined,
-      onAction: undoTo ? () => setAdjustments(undoTo) : undefined,
+      onAction: undoTo ? () => applyAnimated(undoTo) : undefined,
     });
-  }, []);
+  }, [applyAnimated]);
 
   /** Detects the face / subject and frames it. */
   const runAutoFrame = async () => {
@@ -81,7 +98,7 @@ export default function Home() {
     try {
       const a = await analyzeImage(imageSrc);
       const before = adjRef.current;
-      setAdjustments(framingFor(a.detection, before, { straighten: true }));
+      applyAnimated(framingFor(a.detection, before, { straighten: true }), true);
       setUndoAdjustments(before);
       setAutoNote(detectionLabel(a.detection));
       return { before, label: detectionLabel(a.detection) };
@@ -108,7 +125,7 @@ export default function Home() {
     const colors = analysis?.colors;
     if (!colors) return;
     const before = adjustments;
-    setAdjustments({
+    applyAnimated({
       ...adjustments,
       filters: colors.autoFilters,
       ring: autoRing(colors, adjustments.ring),
@@ -120,7 +137,7 @@ export default function Home() {
   const handleFix = (fix: CheckFix) => {
     if (!analysis) return;
     const before = adjustments;
-    setAdjustments(
+    applyAnimated(
       framingFor(
         analysis.detection,
         before,
@@ -131,6 +148,7 @@ export default function Home() {
             ? { keepRotation: true }
             : { straighten: true },
       ),
+      true,
     );
     notify(fix === 'straighten' ? 'Foto endireitada' : 'Enquadramento corrigido', undefined, before);
   };
@@ -148,7 +166,7 @@ export default function Home() {
         const a = await analyzeImage(src);
         // Skip if the user moved on or already started adjusting by hand.
         if (srcRef.current !== src || adjRef.current !== base) return;
-        setAdjustments(framingFor(a.detection, base, { straighten: true }));
+        applyAnimated(framingFor(a.detection, base, { straighten: true }), true);
         setAutoNote(detectionLabel(a.detection));
         const isFace = a.detection.method === 'face' || a.detection.method === 'skin';
         notify(isFace ? 'Enquadrado automaticamente' : 'Centralizado automaticamente', detectionLabel(a.detection), base);
@@ -156,7 +174,7 @@ export default function Home() {
         console.error('Erro ao analisar a foto:', err);
       }
     },
-    [notify],
+    [notify, applyAnimated],
   );
 
   const loadFile = useCallback(
@@ -249,41 +267,30 @@ export default function Home() {
   const mockupProps = { imageSrc, adjustments, profile };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans">
-      {/* Ambient glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 h-[480px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(139,92,246,0.14),transparent)]"
-      />
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-ui">
+      {/* Aurora */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[720px] overflow-hidden">
+        <div className="aurora-a absolute -top-40 left-[10%] w-[520px] h-[520px] rounded-full bg-violet-600/20 blur-[120px]" />
+        <div className="aurora-b absolute -top-24 right-[5%] w-[460px] h-[460px] rounded-full bg-fuchsia-500/[0.12] blur-[120px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
+      </div>
 
       <Header />
 
       <main className="relative flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pb-12">
-        {/* Intro */}
-        <section className="pt-8 pb-6 sm:pt-12 sm:pb-8 max-w-2xl">
-          <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white text-balance">
-            Veja como sua foto de perfil fica{' '}
-            <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent">
-              antes de publicar.
-            </span>
-          </h1>
-          <p className="mt-3 text-sm sm:text-base text-zinc-400 leading-relaxed">
-            Enquadre uma vez e confira o corte no Instagram, X, Discord, LinkedIn, TikTok, WhatsApp e YouTube.
-            Tudo roda no seu navegador — nenhuma imagem é enviada.
-          </p>
-        </section>
+        <Hero imageSrc={imageSrc} adjustments={adjustments} profile={profile} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="editor" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-20">
           {/* Editor */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-3">
+          <aside className="reveal lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-3" style={{ '--d': 4 } as CSSProperties}>
             {/* Auto mode CTA */}
             <button
               onClick={runAutoMode}
               disabled={autoBusy}
-              className="group relative w-full rounded-2xl p-[1px] bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 shadow-[0_10px_40px_-12px_rgba(168,85,247,0.6)] transition-transform active:scale-[0.99] disabled:opacity-80"
+              className="border-spin group relative w-full rounded-2xl p-[1.5px] shadow-[0_10px_40px_-12px_rgba(168,85,247,0.6)] hover:shadow-[0_14px_50px_-10px_rgba(168,85,247,0.8)] transition-shadow press disabled:opacity-80"
             >
               <span className="flex items-center gap-3 rounded-[15px] bg-[#111113] group-hover:bg-[#15141a] px-4 py-3 text-left transition-colors">
-                <span className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center">
+                <span className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-[0_0_20px_rgba(168,85,247,0.5)] group-hover:scale-105 transition-transform">
                   {autoBusy ? (
                     <Loader2 className="w-5 h-5 text-white animate-spin" />
                   ) : (
@@ -296,7 +303,7 @@ export default function Home() {
                   </span>
                   <span className="block text-xs text-zinc-400">Enquadra sozinho e mostra em todas as redes</span>
                 </span>
-                <Play className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+                <Play className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
               </span>
             </button>
 
@@ -314,6 +321,7 @@ export default function Home() {
               onAdjustmentsChange={setAdjustments}
               profile={profile}
               onProfileChange={setProfile}
+              markerKey={markerKey}
             />
 
             <button
@@ -344,7 +352,7 @@ export default function Home() {
           </aside>
 
           {/* Preview */}
-          <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+          <section className="reveal lg:col-span-8 flex flex-col gap-3 min-w-0" style={{ '--d': 5 } as CSSProperties}>
             <NetworkSelector selectedPlatform={selectedPlatform} onSelectPlatform={setSelectedPlatform} />
 
             <div className="panel stage-bg overflow-hidden">
@@ -361,7 +369,7 @@ export default function Home() {
 
               <FramingChecks checks={checks} isAnalyzing={isAnalyzing} onFix={handleFix} />
 
-              <div className="px-2 py-4 sm:p-8 flex items-center justify-center min-h-[560px]">
+              <div key={selectedPlatform} className="swap-in px-2 py-4 sm:p-8 flex items-center justify-center min-h-[560px]">
                 {selectedPlatform === 'all' && (
                   <MatrixOverview {...mockupProps} onSelectPlatform={setSelectedPlatform} />
                 )}
@@ -400,7 +408,7 @@ export default function Home() {
           note={autoNote}
           canUndo={!!undoAdjustments}
           onUndo={() => {
-            if (undoAdjustments) setAdjustments(undoAdjustments);
+            if (undoAdjustments) applyAnimated(undoAdjustments);
             setUndoAdjustments(null);
             setAutoNote(undefined);
           }}
