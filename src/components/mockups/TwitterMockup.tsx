@@ -68,11 +68,11 @@ export const TwitterMockup: React.FC<TwitterMockupProps> = ({
     <div className="flex flex-col items-center w-full max-w-lg mx-auto">
       {/* View & Theme Switches */}
       <div className="w-full flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('profile')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'profile' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'profile' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Perfil Completo
@@ -80,14 +80,14 @@ export const TwitterMockup: React.FC<TwitterMockupProps> = ({
           <button
             onClick={() => setViewMode('tweet')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'tweet' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'tweet' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Post no Feed (Tweet)
           </button>
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1 text-xs">
+        <div className="flex items-center gap-1 bg-zinc-900/80 border border-zinc-800 rounded-xl p-1 text-xs">
           <button
             onClick={() => setTheme('lightsOut')}
             className={`px-2 py-1 rounded-lg ${theme === 'lightsOut' ? 'bg-black text-white font-semibold' : 'text-slate-400'}`}

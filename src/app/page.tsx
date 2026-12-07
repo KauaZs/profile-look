@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Check, Loader2, ImageDown, ShieldCheck } from 'lucide-react';
 import type { SocialPlatform, ImageAdjustments, UserProfileData } from '../types';
-import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS } from '../constants/presets';
+import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS, DEFAULT_ADJUSTMENTS } from '../constants/presets';
 import { Header } from '../components/Header';
 import { NetworkSelector } from '../components/NetworkSelector';
 import { PhotoEditor } from '../components/PhotoEditor';
@@ -15,166 +16,231 @@ import { WhatsAppMockup } from '../components/mockups/WhatsAppMockup';
 import { YouTubeMockup } from '../components/mockups/YouTubeMockup';
 import { MatrixOverview } from '../components/mockups/MatrixOverview';
 import { generateCroppedImage, downloadDataUrl } from '../utils/imageExport';
-import { GitHubIcon } from '../components/icons/BrandIcons';
+
+const exportSizeFor = (platform: SocialPlatform) => {
+  if (platform === 'all') return 1024;
+  const n = parseInt(PLATFORM_SPECS[platform].recommendedSize, 10);
+  // Never export something tiny: platforms downscale, they don't upscale well.
+  return Math.max(Number.isFinite(n) ? n : 800, 512);
+};
+
+const readFile = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 
 export default function Home() {
   const [imageSrc, setImageSrc] = useState<string>(PRESET_AVATARS[0].url);
   const [selectedPlatform, setSelectedPlatform] = useState<SocialPlatform>('instagram');
-  const [adjustments, setAdjustments] = useState<ImageAdjustments>({
-    zoom: 1,
-    x: 0,
-    y: 0,
-    rotation: 0,
-    flipHorizontal: false,
-    backgroundColor: '#000000',
-  });
+  const [adjustments, setAdjustments] = useState<ImageAdjustments>(DEFAULT_ADJUSTMENTS);
   const [profile, setProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dragDepth = useRef(0);
 
-  const handleQuickDownload = async () => {
+  const loadFile = useCallback(async (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    const src = await readFile(file);
+    setImageSrc(src);
+    setAdjustments(DEFAULT_ADJUSTMENTS);
+  }, []);
+
+  // Paste an image from anywhere on the page.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (file) {
+        e.preventDefault();
+        loadFile(file);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [loadFile]);
+
+  // Drop an image file anywhere on the page.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
+    const onEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current += 1;
+      setIsDraggingFile(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setIsDraggingFile(false);
+    };
+    const onOver = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current = 0;
+      setIsDraggingFile(false);
+      const file = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (file) loadFile(file);
+    };
+    window.addEventListener('dragenter', onEnter);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onEnter);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [loadFile]);
+
+  const exportSize = exportSizeFor(selectedPlatform);
+
+  const handleDownload = async () => {
     try {
-      setIsExporting(true);
-      const dataUrl = await generateCroppedImage(imageSrc, adjustments, 800, false);
-      downloadDataUrl(dataUrl, `profilelook-${selectedPlatform}.png`);
+      setExportState('busy');
+      const dataUrl = await generateCroppedImage(imageSrc, adjustments, exportSize, false);
+      const suffix = selectedPlatform === 'all' ? 'perfil' : selectedPlatform;
+      downloadDataUrl(dataUrl, `profilelook-${suffix}-${exportSize}px.png`);
+      setExportState('done');
     } catch (err) {
       console.error('Erro ao baixar:', err);
+      setExportState('error');
     } finally {
-      setIsExporting(false);
+      setTimeout(() => setExportState('idle'), 1800);
     }
   };
 
   const currentSpec = selectedPlatform !== 'all' ? PLATFORM_SPECS[selectedPlatform] : null;
+  const mockupProps = { imageSrc, adjustments, profile };
 
   return (
-    <div className="min-h-screen bg-[#090a0c] text-zinc-100 flex flex-col font-sans">
-      {/* Minimal Header */}
-      <Header onQuickDownload={handleQuickDownload} isExporting={isExporting} />
-
-      {/* Network Tabs */}
-      <NetworkSelector
-        selectedPlatform={selectedPlatform}
-        onSelectPlatform={setSelectedPlatform}
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans">
+      {/* Ambient glow */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 h-[480px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(139,92,246,0.14),transparent)]"
       />
 
-      {/* Main Studio Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+      <Header />
+
+      <main className="relative flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pb-12">
+        {/* Intro */}
+        <section className="pt-8 pb-6 sm:pt-12 sm:pb-8 max-w-2xl">
+          <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white text-balance">
+            Veja como sua foto de perfil fica{' '}
+            <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent">
+              antes de publicar.
+            </span>
+          </h1>
+          <p className="mt-3 text-sm sm:text-base text-zinc-400 leading-relaxed">
+            Enquadre uma vez e confira o corte no Instagram, X, Discord, LinkedIn, TikTok, WhatsApp e YouTube.
+            Tudo roda no seu navegador — nenhuma imagem é enviada.
+          </p>
+        </section>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Compact Controls */}
-          <div className="lg:col-span-4">
+          {/* Editor */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-3">
             <PhotoEditor
               imageSrc={imageSrc}
               onImageChange={setImageSrc}
+              onFileSelected={loadFile}
               adjustments={adjustments}
               onAdjustmentsChange={setAdjustments}
               profile={profile}
               onProfileChange={setProfile}
               currentPlatform={selectedPlatform}
             />
-          </div>
 
-          {/* Right Column: Clean Mockup Stage */}
-          <div className="lg:col-span-8 flex flex-col gap-3">
-            {/* Subtle Spec Tag */}
-            {currentSpec && (
-              <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-zinc-200">{currentSpec.name}</span>
-                  <span className="text-zinc-600">•</span>
-                  <span className="text-zinc-400">{currentSpec.description}</span>
+            <button
+              onClick={handleDownload}
+              disabled={exportState === 'busy'}
+              className="group w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-white hover:bg-zinc-200 text-zinc-900 font-semibold text-sm transition-colors active:scale-[0.99] disabled:opacity-70"
+            >
+              {exportState === 'busy' && <Loader2 className="w-4 h-4 animate-spin" />}
+              {exportState === 'done' && <Check className="w-4 h-4" />}
+              {exportState === 'idle' && <Download className="w-4 h-4" />}
+              {exportState === 'error' && <ImageDown className="w-4 h-4" />}
+              <span>
+                {exportState === 'done'
+                  ? 'Imagem baixada'
+                  : exportState === 'error'
+                    ? 'Não foi possível exportar'
+                    : 'Baixar foto enquadrada'}
+              </span>
+              <span className="font-mono text-xs text-zinc-500 group-hover:text-zinc-600">
+                {exportSize}×{exportSize}
+              </span>
+            </button>
+
+            <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Processado 100% localmente no seu navegador
+            </p>
+          </aside>
+
+          {/* Preview */}
+          <section className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+            <NetworkSelector selectedPlatform={selectedPlatform} onSelectPlatform={setSelectedPlatform} />
+
+            <div className="panel stage-bg overflow-hidden">
+              {currentSpec && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 sm:px-5 py-3 border-b border-white/[0.06] bg-[#111113]/80 text-xs">
+                  <span className="font-medium text-zinc-100">{currentSpec.name}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-zinc-800/80 text-zinc-300">{currentSpec.shape}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-zinc-800/80 font-mono text-zinc-400">
+                    {currentSpec.recommendedSize}
+                  </span>
+                  <span className="basis-full text-zinc-500 leading-relaxed">{currentSpec.description}</span>
                 </div>
-                <div className="font-mono text-[11px] text-zinc-500 hidden sm:block">
-                  Recomendado: {currentSpec.recommendedSize}
-                </div>
+              )}
+
+              <div className="px-2 py-4 sm:p-8 flex items-center justify-center min-h-[560px]">
+                {selectedPlatform === 'all' && (
+                  <MatrixOverview {...mockupProps} onSelectPlatform={setSelectedPlatform} />
+                )}
+                {selectedPlatform === 'instagram' && <InstagramMockup {...mockupProps} />}
+                {selectedPlatform === 'twitter' && <TwitterMockup {...mockupProps} />}
+                {selectedPlatform === 'discord' && <DiscordMockup {...mockupProps} />}
+                {selectedPlatform === 'linkedin' && <LinkedInMockup {...mockupProps} onProfileChange={setProfile} />}
+                {selectedPlatform === 'tiktok' && <TikTokMockup {...mockupProps} />}
+                {selectedPlatform === 'whatsapp' && <WhatsAppMockup {...mockupProps} />}
+                {selectedPlatform === 'youtube' && <YouTubeMockup {...mockupProps} />}
               </div>
-            )}
-
-            {/* Stage */}
-            <div className="w-full bg-[#0e1013] border border-zinc-800/80 rounded-2xl p-4 sm:p-8 flex items-center justify-center min-h-[580px]">
-              {selectedPlatform === 'all' && (
-                <MatrixOverview
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                  onSelectPlatform={setSelectedPlatform}
-                />
-              )}
-
-              {selectedPlatform === 'instagram' && (
-                <InstagramMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
-
-              {selectedPlatform === 'twitter' && (
-                <TwitterMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
-
-              {selectedPlatform === 'discord' && (
-                <DiscordMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
-
-              {selectedPlatform === 'linkedin' && (
-                <LinkedInMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                  onProfileChange={setProfile}
-                />
-              )}
-
-              {selectedPlatform === 'tiktok' && (
-                <TikTokMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
-
-              {selectedPlatform === 'whatsapp' && (
-                <WhatsAppMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
-
-              {selectedPlatform === 'youtube' && (
-                <YouTubeMockup
-                  imageSrc={imageSrc}
-                  adjustments={adjustments}
-                  profile={profile}
-                />
-              )}
             </div>
-          </div>
+          </section>
         </div>
       </main>
 
-      {/* Clean, quiet footer */}
-      <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6">
+      <footer className="relative border-t border-white/[0.06] py-6 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
-          <p>profile look • preview do seu perfil</p>
+          <p>Profile Look — simulador de foto de perfil</p>
           <a
             href="https://github.com/KauaZs/profile-look"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
+            className="text-zinc-400 hover:text-white transition-colors"
           >
-            <GitHubIcon className="w-3.5 h-3.5" />
-            <span>KauaZs/profile-look</span>
+            Código aberto no GitHub
           </a>
         </div>
       </footer>
+
+      {/* Drop overlay */}
+      {isDraggingFile && (
+        <div className="fixed inset-0 z-[100] bg-[#09090b]/80 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
+          <div className="w-full max-w-lg aspect-[4/3] rounded-3xl border-2 border-dashed border-violet-400/70 bg-violet-500/10 flex flex-col items-center justify-center gap-3 text-center">
+            <ImageDown className="w-10 h-10 text-violet-300" />
+            <p className="text-lg font-semibold text-white">Solte a imagem aqui</p>
+            <p className="text-sm text-zinc-400">PNG, JPG, WEBP ou GIF</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

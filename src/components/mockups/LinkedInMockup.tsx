@@ -38,11 +38,11 @@ export const LinkedInMockup: React.FC<LinkedInMockupProps> = ({
     <div className="flex flex-col items-center w-full max-w-lg mx-auto">
       {/* Top Controls */}
       <div className="w-full flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('profile')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'profile' ? 'bg-[#0a66c2] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'profile' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Perfil Corporativo
@@ -50,7 +50,7 @@ export const LinkedInMockup: React.FC<LinkedInMockupProps> = ({
           <button
             onClick={() => setViewMode('feed')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'feed' ? 'bg-[#0a66c2] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'feed' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Publicação no Feed
@@ -63,7 +63,7 @@ export const LinkedInMockup: React.FC<LinkedInMockupProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
             profile.openToWork
               ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-400'
-              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+              : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-white'
           }`}
         >
           <span>Moldura #OpenToWork:</span>

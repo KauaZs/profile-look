@@ -1,4 +1,13 @@
-import type { PresetAvatar, UserProfileData } from '../types';
+import type { ImageAdjustments, PresetAvatar, UserProfileData } from '../types';
+
+export const DEFAULT_ADJUSTMENTS: ImageAdjustments = {
+  zoom: 1,
+  x: 0,
+  y: 0,
+  rotation: 0,
+  flipHorizontal: false,
+  backgroundColor: '#000000',
+};
 
 export const PRESET_AVATARS: PresetAvatar[] = [
   {

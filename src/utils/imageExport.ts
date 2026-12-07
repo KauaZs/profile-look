@@ -24,7 +24,7 @@ export async function generateCroppedImage(
       }
 
       // Fill background color
-      ctx.fillStyle = adjustments.backgroundColor || '#ffffff';
+      ctx.fillStyle = adjustments.backgroundColor || '#000000';
       ctx.fillRect(0, 0, outputSize, outputSize);
 
       if (circular) {
@@ -38,9 +38,9 @@ export async function generateCroppedImage(
       // Move context to center
       ctx.translate(outputSize / 2, outputSize / 2);
 
-      // Apply pan offsets (scaled to outputSize)
-      const scaleFactor = outputSize / 280;
-      ctx.translate(adjustments.x * scaleFactor, adjustments.y * scaleFactor);
+      // Pan offsets are percentages of the avatar box (same as the CSS
+      // translate(x%, y%) used by AvatarRenderer), so scale by outputSize.
+      ctx.translate((adjustments.x / 100) * outputSize, (adjustments.y / 100) * outputSize);
 
       // Apply rotation
       ctx.rotate((adjustments.rotation * Math.PI) / 180);

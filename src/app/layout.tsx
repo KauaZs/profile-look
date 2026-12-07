@@ -30,7 +30,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" className={inter.className}>
-      <body className="bg-[#090a0c] text-zinc-100 antialiased selection:bg-zinc-700 selection:text-white">
+      <body className="bg-[#09090b] text-zinc-100 antialiased selection:bg-violet-500/40 selection:text-white">
         {children}
       </body>
     </html>
