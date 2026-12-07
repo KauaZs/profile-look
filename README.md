@@ -20,6 +20,12 @@ O **Profile Look** resolve esse problema simulando a UI exata de cada plataforma
   - **YouTube**: Avatar no canal sob o banner e miniatura em comentários de vídeos.
   - **Multi-View (Todas as Redes)**: Visualização simultânea em 6 redes para garantir que o mesmo corte funcione em todas.
 
+- **✨ Modo Automático**:
+  - Detecta o rosto (ou o assunto principal, para pets, logos e ilustrações) e enquadra sozinho.
+  - Mostra o resultado em todas as redes em sequência, no estilo Stories: toque para avançar/voltar, segure para pausar, setas e Esc no teclado.
+  - Usa a detecção de rosto nativa do navegador quando existe; senão, uma análise local de tom de pele e contraste. Nada sai do seu computador.
+  - Dá para desfazer ou abrir qualquer rede para ajuste fino.
+
 - **🎛️ Ajustes de Enquadramento**:
   - **Arrastar e Posicionar**: Ajuste livre nos eixos X e Y.
   - **Zoom Suave**: Controle fino de 0.5x até 3.0x (ou use a roda do mouse).
