@@ -65,7 +65,7 @@ export const AvatarRenderer: React.FC<AvatarRendererProps> = ({
         <img
           src={imageSrc}
           alt="Avatar"
-          className="max-w-none origin-center transition-transform duration-75 will-change-transform"
+          className="avatar-img max-w-none origin-center will-change-transform"
           style={{
             width: '100%',
             height: '100%',

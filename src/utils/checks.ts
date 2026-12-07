@@ -162,3 +162,19 @@ export function computeChecks(
 
   return checks;
 }
+
+/** Head box in avatar units, for the face marker drawn over the crop stage. */
+export function faceMarkerFor(detection: Detection | null, adj: ImageAdjustments) {
+  if (!detection || (detection.method !== 'face' && detection.method !== 'skin')) return null;
+  const { box, imageWidth: W, imageHeight: H } = detection;
+  const { dw, dh } = containSize(W, H);
+  const c = imageToAvatar(box.x + box.w / 2, box.y + box.h / 2, adj, W, H);
+  const roll = detection.face ? (adj.flipHorizontal ? -detection.face.roll : detection.face.roll) : 0;
+  return {
+    x: c.x,
+    y: c.y,
+    w: box.w * dw * adj.zoom * 0.92,
+    h: box.h * dh * adj.zoom * 0.92,
+    rotation: roll + adj.rotation,
+  };
+}

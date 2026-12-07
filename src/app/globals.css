@@ -72,6 +72,153 @@ body {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Staggered entrance: add .reveal and a --d delay (e.g. style={{'--d': 2}}). */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.reveal {
+  animation: reveal 0.7s var(--ease-out) both;
+  animation-delay: calc(var(--d, 0) * 90ms);
+}
+
+/* Slow aurora behind the hero. */
+@keyframes aurora-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(8%, 6%) scale(1.15); }
+}
+@keyframes aurora-b {
+  0%, 100% { transform: translate(0, 0) scale(1.1); }
+  50% { transform: translate(-10%, 4%) scale(0.95); }
+}
+.aurora-a { animation: aurora-a 18s ease-in-out infinite; }
+.aurora-b { animation: aurora-b 22s ease-in-out infinite; }
+
+/* Gentle floating for the hero avatars. */
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--r, 0deg)); }
+}
+.float {
+  animation: float var(--t, 6s) ease-in-out infinite;
+  animation-delay: var(--fd, 0s);
+}
+
+/* Animated gradient text. */
+.text-shimmer {
+  background-size: 200% auto;
+  animation: shimmer 6s linear infinite;
+}
+
+/* Rotating gradient border (Modo automático). */
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes spin-angle {
+  to { --angle: 360deg; }
+}
+.border-spin {
+  background: conic-gradient(from var(--angle), #8b5cf6, #d946ef, #f59e0b, #8b5cf6);
+  animation: spin-angle 4s linear infinite;
+}
+
+/* Face scan over the crop stage while the photo is analysed. */
+@keyframes scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+.scan-line {
+  animation: scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+/* Detected-face marker: corners pop in, then fade. */
+@keyframes face-mark {
+  0% { opacity: 0; transform: scale(1.25); }
+  18% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+.face-mark {
+  animation: face-mark 1.8s var(--ease-out) forwards;
+}
+
+/* Content swaps (tabs, networks). */
+@keyframes swap-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.swap-in {
+  animation: swap-in 0.45s var(--ease-out) both;
+}
+
+/* List items appearing one after another. */
+.stagger > * {
+  animation: swap-in 0.4s var(--ease-out) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 60ms; }
+.stagger > *:nth-child(3) { animation-delay: 120ms; }
+.stagger > *:nth-child(4) { animation-delay: 180ms; }
+.stagger > *:nth-child(5) { animation-delay: 240ms; }
+.stagger > *:nth-child(6) { animation-delay: 300ms; }
+
+/* Small pop for icons / badges. */
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop {
+  animation: pop 0.45s var(--ease-spring) both;
+}
+
+/* Automatic framing glides to its new position instead of jumping. While
+   dragging (no attribute) the image follows the pointer 1:1. */
+[data-framing-anim] .avatar-img {
+  transition: transform 0.65s var(--ease-out), filter 0.4s ease !important;
+}
+
+/* Sliding pill indicator for segmented controls. */
+.seg-indicator {
+  transition: transform 0.35s var(--ease-out), width 0.35s var(--ease-out);
+}
+
+/* Press feedback. */
+.press {
+  transition: transform 0.15s ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Range sliders */
 .range {
   -webkit-appearance: none;
