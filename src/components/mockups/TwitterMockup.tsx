@@ -67,7 +67,7 @@ export const TwitterMockup: React.FC<TwitterMockupProps> = ({
   return (
     <div className="flex flex-col items-center w-full max-w-lg mx-auto">
       {/* View & Theme Switches */}
-      <div className="w-full flex items-center justify-between mb-4 px-2">
+      <div className="mockup-controls w-full flex items-center justify-between mb-4 px-2">
         <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('profile')}

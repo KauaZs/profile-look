@@ -11,6 +11,8 @@ import {
   SlidersHorizontal,
   UserRound,
   BadgeCheck,
+  Sparkles,
+  Loader2,
   Briefcase,
 } from 'lucide-react';
 import type { ImageAdjustments, UserProfileData, SocialPlatform, DiscordStatus } from '../types';
@@ -22,6 +24,8 @@ interface PhotoEditorProps {
   imageSrc: string;
   onImageChange: (newSrc: string) => void;
   onFileSelected: (file: File) => void;
+  onAutoFrame: () => void;
+  isAutoFraming: boolean;
   adjustments: ImageAdjustments;
   onAdjustmentsChange: (newAdjustments: ImageAdjustments) => void;
   profile: UserProfileData;
@@ -52,6 +56,8 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
   imageSrc,
   onImageChange,
   onFileSelected,
+  onAutoFrame,
+  isAutoFraming,
   adjustments,
   onAdjustmentsChange,
   profile,
@@ -147,7 +153,16 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
           </div>
 
           {/* Quick actions */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              onClick={onAutoFrame}
+              disabled={isAutoFraming}
+              className="action-btn border-violet-500/40 text-violet-200 hover:border-violet-400 hover:bg-violet-500/10"
+              title="Enquadrar automaticamente"
+            >
+              {isAutoFraming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              Auto
+            </button>
             <button
               onClick={() => set({ flipHorizontal: !adjustments.flipHorizontal })}
               aria-pressed={adjustments.flipHorizontal}
@@ -161,7 +176,7 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
               className="action-btn"
             >
               <RotateCw className="w-4 h-4" />
-              Girar 90°
+              90°
             </button>
             <button
               onClick={() => onAdjustmentsChange({ ...DEFAULT_ADJUSTMENTS, backgroundColor: adjustments.backgroundColor })}

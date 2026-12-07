@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Check, Loader2, ImageDown, ShieldCheck } from 'lucide-react';
+import { Download, Check, Loader2, ImageDown, ShieldCheck, Sparkles, Play } from 'lucide-react';
 import type { SocialPlatform, ImageAdjustments, UserProfileData } from '../types';
 import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS, DEFAULT_ADJUSTMENTS } from '../constants/presets';
 import { Header } from '../components/Header';
@@ -16,6 +16,8 @@ import { WhatsAppMockup } from '../components/mockups/WhatsAppMockup';
 import { YouTubeMockup } from '../components/mockups/YouTubeMockup';
 import { MatrixOverview } from '../components/mockups/MatrixOverview';
 import { generateCroppedImage, downloadDataUrl } from '../utils/imageExport';
+import { autoFrame, DETECTION_LABEL } from '../utils/autoFrame';
+import { StoriesPlayer } from '../components/StoriesPlayer';
 
 const exportSizeFor = (platform: SocialPlatform) => {
   if (platform === 'all') return 1024;
@@ -40,12 +42,41 @@ export default function Home() {
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dragDepth = useRef(0);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoNote, setAutoNote] = useState<string | undefined>();
+  const [storiesOpen, setStoriesOpen] = useState(false);
+  const [undoAdjustments, setUndoAdjustments] = useState<ImageAdjustments | null>(null);
+
+  /** Detects the face / subject and frames it. Returns false if it failed. */
+  const runAutoFrame = async () => {
+    setAutoBusy(true);
+    try {
+      const before = adjustments;
+      const result = await autoFrame(imageSrc, adjustments);
+      setUndoAdjustments(before);
+      setAdjustments(result.adjustments);
+      setAutoNote(DETECTION_LABEL[result.detection.method]);
+      return true;
+    } catch (err) {
+      console.error('Erro no enquadramento automático:', err);
+      setAutoNote(undefined);
+      return false;
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+
+  const runAutoMode = async () => {
+    await runAutoFrame();
+    setStoriesOpen(true);
+  };
 
   const loadFile = useCallback(async (file: File) => {
     if (!file.type.startsWith('image/')) return;
     const src = await readFile(file);
     setImageSrc(src);
     setAdjustments(DEFAULT_ADJUSTMENTS);
+    setUndoAdjustments(null);
   }, []);
 
   // Paste an image from anywhere on the page.
@@ -146,10 +177,36 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Editor */}
           <aside className="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-3">
+            {/* Auto mode CTA */}
+            <button
+              onClick={runAutoMode}
+              disabled={autoBusy}
+              className="group relative w-full rounded-2xl p-[1px] bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 shadow-[0_10px_40px_-12px_rgba(168,85,247,0.6)] transition-transform active:scale-[0.99] disabled:opacity-80"
+            >
+              <span className="flex items-center gap-3 rounded-[15px] bg-[#111113] group-hover:bg-[#15141a] px-4 py-3 text-left transition-colors">
+                <span className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center">
+                  {autoBusy ? (
+                    <Loader2 className="w-5 h-5 text-white animate-spin" />
+                  ) : (
+                    <Sparkles className="w-5 h-5 text-white" />
+                  )}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-white">
+                    {autoBusy ? 'Analisando a foto…' : 'Modo automático'}
+                  </span>
+                  <span className="block text-xs text-zinc-400">Enquadra sozinho e mostra em todas as redes</span>
+                </span>
+                <Play className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+              </span>
+            </button>
+
             <PhotoEditor
               imageSrc={imageSrc}
               onImageChange={setImageSrc}
               onFileSelected={loadFile}
+              onAutoFrame={runAutoFrame}
+              isAutoFraming={autoBusy}
               adjustments={adjustments}
               onAdjustmentsChange={setAdjustments}
               profile={profile}
@@ -230,6 +287,26 @@ export default function Home() {
           </a>
         </div>
       </footer>
+
+      {storiesOpen && (
+        <StoriesPlayer
+          imageSrc={imageSrc}
+          adjustments={adjustments}
+          profile={profile}
+          note={autoNote}
+          canUndo={!!undoAdjustments}
+          onUndo={() => {
+            if (undoAdjustments) setAdjustments(undoAdjustments);
+            setUndoAdjustments(null);
+            setAutoNote(undefined);
+          }}
+          onClose={() => setStoriesOpen(false)}
+          onEdit={(platform) => {
+            setSelectedPlatform(platform);
+            setStoriesOpen(false);
+          }}
+        />
+      )}
 
       {/* Drop overlay */}
       {isDraggingFile && (
