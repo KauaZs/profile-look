@@ -41,11 +41,11 @@ export const InstagramMockup: React.FC<InstagramMockupProps> = ({
     <div className="flex flex-col items-center w-full max-w-md mx-auto">
       {/* Sub-navigation and Theme Toggle */}
       <div className="w-full flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('profile')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'profile' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'profile' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Perfil
@@ -53,7 +53,7 @@ export const InstagramMockup: React.FC<InstagramMockupProps> = ({
           <button
             onClick={() => setViewMode('story')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'story' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'story' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Stories
@@ -61,7 +61,7 @@ export const InstagramMockup: React.FC<InstagramMockupProps> = ({
           <button
             onClick={() => setViewMode('feed')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'feed' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'feed' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Post do Feed
@@ -70,7 +70,7 @@ export const InstagramMockup: React.FC<InstagramMockupProps> = ({
 
         <button
           onClick={() => setIsDarkMode(!isDarkMode)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:text-white transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors"
         >
           {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-400" />}
           <span>{isDarkMode ? 'Claro' : 'Escuro'}</span>
@@ -129,18 +129,18 @@ export const InstagramMockup: React.FC<InstagramMockupProps> = ({
               </div>
 
               {/* Counts */}
-              <div className="flex-1 flex justify-around text-center">
+              <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 text-center">
                 <div>
                   <div className="font-bold text-sm">{profile.postsCount}</div>
-                  <div className={`text-xs ${themeSubtext}`}>publicações</div>
+                  <div className={`text-[11px] sm:text-xs truncate ${themeSubtext}`}>publicações</div>
                 </div>
                 <div>
                   <div className="font-bold text-sm">{profile.followersCount}</div>
-                  <div className={`text-xs ${themeSubtext}`}>seguidores</div>
+                  <div className={`text-[11px] sm:text-xs truncate ${themeSubtext}`}>seguidores</div>
                 </div>
                 <div>
                   <div className="font-bold text-sm">{profile.followingCount}</div>
-                  <div className={`text-xs ${themeSubtext}`}>seguindo</div>
+                  <div className={`text-[11px] sm:text-xs truncate ${themeSubtext}`}>seguindo</div>
                 </div>
               </div>
             </div>

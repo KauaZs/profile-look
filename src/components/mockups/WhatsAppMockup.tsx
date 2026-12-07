@@ -29,11 +29,11 @@ export const WhatsAppMockup: React.FC<WhatsAppMockupProps> = ({
     <div className="flex flex-col items-center w-full max-w-sm mx-auto">
       {/* Switcher */}
       <div className="w-full flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('chat')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'chat' ? 'bg-[#00a884] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'chat' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Chat Aberto
@@ -41,7 +41,7 @@ export const WhatsAppMockup: React.FC<WhatsAppMockupProps> = ({
           <button
             onClick={() => setViewMode('list')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'list' ? 'bg-[#00a884] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'list' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Lista de Conversas
@@ -49,7 +49,7 @@ export const WhatsAppMockup: React.FC<WhatsAppMockupProps> = ({
           <button
             onClick={() => setViewMode('viewer')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'viewer' ? 'bg-[#00a884] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'viewer' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Foto em Destaque

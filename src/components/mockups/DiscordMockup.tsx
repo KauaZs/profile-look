@@ -56,11 +56,11 @@ export const DiscordMockup: React.FC<DiscordMockupProps> = ({
     <div className="flex flex-col items-center w-full max-w-sm mx-auto">
       {/* View Switcher & Status Bar */}
       <div className="w-full flex items-center justify-between mb-4 px-2">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 border border-zinc-800 rounded-xl text-xs">
           <button
             onClick={() => setViewMode('profile')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'profile' ? 'bg-[#5865F2] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'profile' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Card de Perfil
@@ -68,7 +68,7 @@ export const DiscordMockup: React.FC<DiscordMockupProps> = ({
           <button
             onClick={() => setViewMode('chat')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              viewMode === 'chat' ? 'bg-[#5865F2] text-white' : 'text-slate-400 hover:text-white'
+              viewMode === 'chat' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Canal de Texto

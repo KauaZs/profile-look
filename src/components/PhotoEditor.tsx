@@ -1,22 +1,27 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { 
-  ZoomIn, 
-  RotateCcw, 
-  RotateCw, 
-  FlipHorizontal, 
-  Upload, 
-  RefreshCw, 
+'use client';
+
+import React, { useRef, useState } from 'react';
+import {
+  ZoomIn,
+  ZoomOut,
+  RotateCw,
+  FlipHorizontal,
+  ImagePlus,
+  RotateCcw,
   SlidersHorizontal,
-  User,
-  CheckCircle2,
-  Briefcase
+  UserRound,
+  BadgeCheck,
+  Briefcase,
 } from 'lucide-react';
-import type { ImageAdjustments, UserProfileData, SocialPlatform } from '../types';
-import { PRESET_AVATARS } from '../constants/presets';
+import type { ImageAdjustments, UserProfileData, SocialPlatform, DiscordStatus } from '../types';
+import { PRESET_AVATARS, DEFAULT_ADJUSTMENTS } from '../constants/presets';
+import { CropStage, MIN_ZOOM, MAX_ZOOM } from './CropStage';
+
 
 interface PhotoEditorProps {
   imageSrc: string;
   onImageChange: (newSrc: string) => void;
+  onFileSelected: (file: File) => void;
   adjustments: ImageAdjustments;
   onAdjustmentsChange: (newAdjustments: ImageAdjustments) => void;
   profile: UserProfileData;
@@ -24,9 +29,29 @@ interface PhotoEditorProps {
   currentPlatform: SocialPlatform;
 }
 
+const BG_COLORS = ['#000000', '#ffffff', '#27272a', '#7c3aed', '#0ea5e9', '#f43f5e'];
+
+const DISCORD_STATUSES: { id: DiscordStatus; label: string; color: string }[] = [
+  { id: 'online', label: 'Online', color: 'bg-emerald-500' },
+  { id: 'idle', label: 'Ausente', color: 'bg-amber-400' },
+  { id: 'dnd', label: 'Ocupado', color: 'bg-rose-500' },
+  { id: 'offline', label: 'Invisível', color: 'bg-zinc-500' },
+];
+
+const SectionLabel: React.FC<{ children: React.ReactNode; right?: React.ReactNode }> = ({ children, right }) => (
+  <div className="flex items-center justify-between mb-2">
+    <span className="text-xs font-medium text-zinc-400">{children}</span>
+    {right}
+  </div>
+);
+
+const inputClass =
+  'w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/70 focus:ring-2 focus:ring-violet-500/20 transition';
+
 export const PhotoEditor: React.FC<PhotoEditorProps> = ({
   imageSrc,
   onImageChange,
+  onFileSelected,
   adjustments,
   onAdjustmentsChange,
   profile,
@@ -34,356 +59,326 @@ export const PhotoEditor: React.FC<PhotoEditorProps> = ({
   currentPlatform,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [activeTab, setActiveTab] = useState<'ajustes' | 'perfil'>('ajustes');
+  const [activeTab, setActiveTab] = useState<'foto' | 'perfil'>('foto');
 
-  // Handle paste from clipboard anywhere
-  useEffect(() => {
-    const handlePaste = (e: ClipboardEvent) => {
-      if (e.clipboardData && e.clipboardData.files.length > 0) {
-        const file = e.clipboardData.files[0];
-        if (file.type.startsWith('image/')) {
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            if (event.target?.result) {
-              onImageChange(event.target.result as string);
-              resetAdjustments();
-            }
-          };
-          reader.readAsDataURL(file);
-        }
-      }
-    };
+  const set = (patch: Partial<ImageAdjustments>) => onAdjustmentsChange({ ...adjustments, ...patch });
+  const setZoom = (z: number) => set({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100)) });
+  const isDirty =
+    adjustments.zoom !== 1 || adjustments.x !== 0 || adjustments.y !== 0 || adjustments.rotation !== 0 || adjustments.flipHorizontal;
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-  }, [onImageChange]);
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          onImageChange(event.target.result as string);
-          resetAdjustments();
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const resetAdjustments = () => {
-    onAdjustmentsChange({
-      zoom: 1,
-      x: 0,
-      y: 0,
-      rotation: 0,
-      flipHorizontal: false,
-      backgroundColor: '#000000',
-    });
-  };
-
-  const bgColors = ['#000000', '#ffffff', '#18181b', '#3b82f6'];
+  const tabs = [
+    { id: 'foto' as const, label: 'Enquadramento', icon: SlidersHorizontal },
+    { id: 'perfil' as const, label: 'Perfil', icon: UserRound },
+  ];
 
   return (
-    <div className="w-full bg-[#121316] border border-zinc-800 rounded-xl p-4 flex flex-col gap-4">
-      {/* Switcher: Ajustes vs Perfil */}
-      <div className="flex items-center gap-1 p-1 bg-zinc-900 rounded-lg border border-zinc-800 text-xs">
-        <button
-          onClick={() => setActiveTab('ajustes')}
-          className={`flex-1 py-1.5 px-3 rounded-md font-medium transition-colors flex items-center justify-center gap-1.5 ${
-            activeTab === 'ajustes' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          <span>Ajustes da foto</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('perfil')}
-          className={`flex-1 py-1.5 px-3 rounded-md font-medium transition-colors flex items-center justify-center gap-1.5 ${
-            activeTab === 'perfil' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          <User className="w-3.5 h-3.5" />
-          <span>Dados do perfil</span>
-        </button>
+    <div className="w-full panel p-4 sm:p-5 flex flex-col gap-5">
+      {/* Tabs */}
+      <div role="tablist" className="grid grid-cols-2 gap-1 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800/80">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === id ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
       </div>
 
-      {activeTab === 'ajustes' && (
-        <div className="space-y-4">
-          {/* Current photo & upload */}
+      {activeTab === 'foto' && (
+        <>
+          <CropStage imageSrc={imageSrc} adjustments={adjustments} onAdjustmentsChange={onAdjustmentsChange} />
+
+          {/* Zoom */}
           <div>
-            <span className="text-[11px] font-medium text-zinc-400 block mb-2">Foto atual</span>
+            <SectionLabel right={<span className="font-mono text-xs text-zinc-500">{Math.round(adjustments.zoom * 100)}%</span>}>
+              Zoom
+            </SectionLabel>
             <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-lg overflow-hidden border border-zinc-700 shrink-0 bg-black">
-                <img src={imageSrc} alt="Preview" className="w-full h-full object-cover" />
-              </div>
-
-              <div className="flex-1 flex flex-col gap-1.5">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                />
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-750 text-zinc-200 text-xs font-medium border border-zinc-700/80 transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Escolher imagem</span>
-                </button>
-                <span className="text-[10px] text-zinc-500">Ou cole com Ctrl+V</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick presets */}
-          <div>
-            <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Exemplos rápidos</span>
-            <div className="grid grid-cols-5 gap-1.5">
-              {PRESET_AVATARS.map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => {
-                    onImageChange(preset.url);
-                    resetAdjustments();
-                  }}
-                  title={preset.name}
-                  className={`relative rounded-md overflow-hidden aspect-square border transition-all ${
-                    imageSrc === preset.url ? 'border-white ring-1 ring-white' : 'border-zinc-800 hover:border-zinc-600 opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={preset.url} alt={preset.name} className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <hr className="border-zinc-800" />
-
-          {/* Sliders */}
-          <div className="space-y-3">
-            {/* Zoom Slider */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-zinc-300 font-medium flex items-center gap-1.5">
-                  <ZoomIn className="w-3.5 h-3.5 text-zinc-400" /> Zoom
-                </span>
-                <span className="text-zinc-400 font-mono text-[11px]">
-                  {Math.round(adjustments.zoom * 100)}%
-                </span>
-              </div>
+              <button
+                onClick={() => setZoom(adjustments.zoom - 0.1)}
+                className="icon-btn"
+                aria-label="Diminuir zoom"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
               <input
                 type="range"
-                min="0.5"
-                max="3"
-                step="0.05"
+                min={MIN_ZOOM}
+                max={MAX_ZOOM}
+                step="0.01"
                 value={adjustments.zoom}
-                onChange={(e) => onAdjustmentsChange({ ...adjustments, zoom: parseFloat(e.target.value) })}
-                className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white"
+                onChange={(e) => setZoom(parseFloat(e.target.value))}
+                className="range flex-1"
+                aria-label="Zoom"
               />
-            </div>
-
-            {/* Position X Slider */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-zinc-300 font-medium">Posição Horizontal (X)</span>
-                <span className="text-zinc-400 font-mono text-[11px]">{Math.round(adjustments.x)}%</span>
-              </div>
-              <input
-                type="range"
-                min="-60"
-                max="60"
-                step="1"
-                value={adjustments.x}
-                onChange={(e) => onAdjustmentsChange({ ...adjustments, x: parseFloat(e.target.value) })}
-                className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white"
-              />
-            </div>
-
-            {/* Position Y Slider */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-zinc-300 font-medium">Posição Vertical (Y)</span>
-                <span className="text-zinc-400 font-mono text-[11px]">{Math.round(adjustments.y)}%</span>
-              </div>
-              <input
-                type="range"
-                min="-60"
-                max="60"
-                step="1"
-                value={adjustments.y}
-                onChange={(e) => onAdjustmentsChange({ ...adjustments, y: parseFloat(e.target.value) })}
-                className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white"
-              />
-            </div>
-
-            {/* Rotation Slider */}
-            <div>
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="text-zinc-300 font-medium flex items-center gap-1.5">
-                  <RotateCcw className="w-3.5 h-3.5 text-zinc-400" /> Rotação
-                </span>
-                <span className="text-zinc-400 font-mono text-[11px]">{adjustments.rotation}°</span>
-              </div>
-              <input
-                type="range"
-                min="-180"
-                max="180"
-                step="1"
-                value={adjustments.rotation}
-                onChange={(e) => onAdjustmentsChange({ ...adjustments, rotation: parseInt(e.target.value) })}
-                className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-white"
-              />
+              <button
+                onClick={() => setZoom(adjustments.zoom + 0.1)}
+                className="icon-btn"
+                aria-label="Aumentar zoom"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          {/* Quick tool buttons */}
-          <div className="flex items-center gap-1.5 pt-1">
-            <button
-              onClick={() => onAdjustmentsChange({ ...adjustments, flipHorizontal: !adjustments.flipHorizontal })}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border text-xs transition-colors ${
-                adjustments.flipHorizontal ? 'bg-zinc-800 border-zinc-600 text-white' : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white'
-              }`}
-              title="Espelhar Horizontalmente"
-            >
-              <FlipHorizontal className="w-3.5 h-3.5" />
-              <span>Espelhar</span>
-            </button>
+          {/* Rotation */}
+          <div>
+            <SectionLabel right={<span className="font-mono text-xs text-zinc-500">{adjustments.rotation}°</span>}>
+              Rotação
+            </SectionLabel>
+            <input
+              type="range"
+              min="-180"
+              max="180"
+              step="1"
+              value={adjustments.rotation}
+              onChange={(e) => set({ rotation: parseInt(e.target.value) })}
+              onDoubleClick={() => set({ rotation: 0 })}
+              className="range w-full"
+              aria-label="Rotação"
+            />
+          </div>
 
+          {/* Quick actions */}
+          <div className="grid grid-cols-3 gap-2">
             <button
-              onClick={() => onAdjustmentsChange({ ...adjustments, rotation: (adjustments.rotation + 90) % 360 })}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white text-xs transition-colors"
-              title="Girar 90 graus"
+              onClick={() => set({ flipHorizontal: !adjustments.flipHorizontal })}
+              aria-pressed={adjustments.flipHorizontal}
+              className={`action-btn ${adjustments.flipHorizontal ? 'action-btn-active' : ''}`}
             >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>+90°</span>
+              <FlipHorizontal className="w-4 h-4" />
+              Espelhar
             </button>
+            <button
+              onClick={() => set({ rotation: ((adjustments.rotation + 90 + 180) % 360) - 180 })}
+              className="action-btn"
+            >
+              <RotateCw className="w-4 h-4" />
+              Girar 90°
+            </button>
+            <button
+              onClick={() => onAdjustmentsChange({ ...DEFAULT_ADJUSTMENTS, backgroundColor: adjustments.backgroundColor })}
+              disabled={!isDirty}
+              className="action-btn disabled:opacity-40 disabled:pointer-events-none"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Resetar
+            </button>
+          </div>
 
-            <button
-              onClick={resetAdjustments}
-              className="py-1.5 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white text-xs transition-colors"
-              title="Resetar enquadramento"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+          <div className="h-px bg-zinc-800/80" />
+
+          {/* Image source */}
+          <div>
+            <SectionLabel right={<span className="text-[11px] text-zinc-500">ou arraste / cole (Ctrl+V)</span>}>
+              Imagem
+            </SectionLabel>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onFileSelected(file);
+                e.target.value = '';
+              }}
+            />
+            <div className="grid grid-cols-6 gap-2">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="aspect-square rounded-lg border border-dashed border-zinc-700 hover:border-violet-400 hover:bg-violet-500/10 text-zinc-400 hover:text-violet-300 flex items-center justify-center transition-colors"
+                title="Enviar foto"
+                aria-label="Enviar foto"
+              >
+                <ImagePlus className="w-5 h-5" />
+              </button>
+              {PRESET_AVATARS.map((preset) => {
+                const active = imageSrc === preset.url;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() => {
+                      onImageChange(preset.url);
+                      onAdjustmentsChange(DEFAULT_ADJUSTMENTS);
+                    }}
+                    title={preset.name}
+                    aria-label={`Usar exemplo: ${preset.name}`}
+                    className={`relative rounded-lg overflow-hidden aspect-square transition-all ${
+                      active
+                        ? 'ring-2 ring-violet-400 ring-offset-2 ring-offset-[#111113]'
+                        : 'opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={preset.url} alt="" className="w-full h-full object-cover" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Background color */}
-          <div className="pt-1">
-            <span className="text-[11px] font-medium text-zinc-400 block mb-1.5">Fundo (se houver transparência)</span>
-            <div className="flex items-center gap-2">
-              {bgColors.map((color) => (
+          <div>
+            <SectionLabel>Cor de fundo (para PNG transparente ou zoom out)</SectionLabel>
+            <div className="flex items-center gap-2 flex-wrap">
+              {BG_COLORS.map((color) => (
                 <button
                   key={color}
-                  onClick={() => onAdjustmentsChange({ ...adjustments, backgroundColor: color })}
-                  className={`w-5 h-5 rounded-full border transition-transform ${
-                    adjustments.backgroundColor === color ? 'border-white scale-110 ring-1 ring-white/50' : 'border-zinc-700'
+                  onClick={() => set({ backgroundColor: color })}
+                  aria-label={`Fundo ${color}`}
+                  className={`w-7 h-7 rounded-full border border-white/10 transition-transform ${
+                    adjustments.backgroundColor === color
+                      ? 'ring-2 ring-violet-400 ring-offset-2 ring-offset-[#111113] scale-105'
+                      : 'hover:scale-110'
                   }`}
                   style={{ backgroundColor: color }}
                 />
               ))}
-              <input
-                type="color"
-                value={adjustments.backgroundColor}
-                onChange={(e) => onAdjustmentsChange({ ...adjustments, backgroundColor: e.target.value })}
-                className="w-5 h-5 rounded-full cursor-pointer bg-transparent border-0 p-0"
-              />
+              <label
+                className="relative w-7 h-7 rounded-full border border-white/10 cursor-pointer overflow-hidden hover:scale-110 transition-transform"
+                style={{ background: 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #0ea5e9, #8b5cf6, #f43f5e)' }}
+                title="Cor personalizada"
+              >
+                <input
+                  type="color"
+                  value={adjustments.backgroundColor}
+                  onChange={(e) => set({ backgroundColor: e.target.value })}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  aria-label="Cor personalizada"
+                />
+              </label>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {activeTab === 'perfil' && (
-        <div className="space-y-3 text-xs">
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">Nome</label>
-            <input
-              type="text"
-              value={profile.displayName}
-              onChange={(e) => onProfileChange({ ...profile, displayName: e.target.value })}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-zinc-500"
-            />
+        <div className="flex flex-col gap-4">
+          <p className="text-xs text-zinc-500 -mt-1">
+            Esses dados só aparecem nas simulações — deixam o preview mais parecido com o seu perfil real.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="block text-xs font-medium text-zinc-400 mb-1.5">Nome</span>
+              <input
+                type="text"
+                value={profile.displayName}
+                onChange={(e) => onProfileChange({ ...profile, displayName: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+            <label className="block">
+              <span className="block text-xs font-medium text-zinc-400 mb-1.5">Usuário</span>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-500">@</span>
+                <input
+                  type="text"
+                  value={profile.username}
+                  onChange={(e) => onProfileChange({ ...profile, username: e.target.value.replace(/^@/, '') })}
+                  className={`${inputClass} pl-7`}
+                />
+              </div>
+            </label>
           </div>
 
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">@usuário</label>
-            <input
-              type="text"
-              value={profile.username}
-              onChange={(e) => onProfileChange({ ...profile, username: e.target.value })}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-zinc-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">Biografia</label>
+          <label className="block">
+            <span className="block text-xs font-medium text-zinc-400 mb-1.5">Bio</span>
             <textarea
-              rows={2}
+              rows={3}
               value={profile.bio}
               onChange={(e) => onProfileChange({ ...profile, bio: e.target.value })}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-zinc-500 resize-none"
+              className={`${inputClass} resize-none`}
             />
-          </div>
+          </label>
 
-          {/* Toggles */}
-          <div className="pt-2 border-t border-zinc-800 space-y-2">
-            <button
-              onClick={() => onProfileChange({ ...profile, isVerified: !profile.isVerified })}
-              className={`w-full flex items-center justify-between p-2 rounded-lg border text-xs transition-colors ${
-                profile.isVerified ? 'bg-zinc-850 border-zinc-700 text-white' : 'border-zinc-800 bg-zinc-900 text-zinc-400'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-sky-400" /> Selo verificado
-              </span>
-              <span className="text-[11px] text-zinc-500">{profile.isVerified ? 'Sim' : 'Não'}</span>
-            </button>
+          <label className="block">
+            <span className="block text-xs font-medium text-zinc-400 mb-1.5">Cargo (LinkedIn)</span>
+            <input
+              type="text"
+              value={profile.jobTitle}
+              onChange={(e) => onProfileChange({ ...profile, jobTitle: e.target.value })}
+              className={inputClass}
+            />
+          </label>
 
-            {(currentPlatform === 'linkedin' || currentPlatform === 'all') && (
-              <button
-                onClick={() => onProfileChange({ ...profile, openToWork: !profile.openToWork })}
-                className={`w-full flex items-center justify-between p-2 rounded-lg border text-xs transition-colors ${
-                  profile.openToWork ? 'bg-zinc-850 border-zinc-700 text-white' : 'border-zinc-800 bg-zinc-900 text-zinc-400'
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-emerald-400" /> Moldura #OpenToWork
-                </span>
-                <span className="text-[11px] text-zinc-500">{profile.openToWork ? 'Ativa' : 'Desativada'}</span>
-              </button>
-            )}
+          <div className="h-px bg-zinc-800/80" />
 
-            {(currentPlatform === 'discord' || currentPlatform === 'all') && (
-              <div className="p-2 rounded-lg border border-zinc-800 bg-zinc-900 flex items-center justify-between">
-                <span className="text-zinc-400 text-[11px]">Status Discord:</span>
-                <div className="flex items-center gap-1.5">
-                  {(['online', 'idle', 'dnd', 'offline'] as const).map((st) => {
-                    const colorMap = {
-                      online: 'bg-emerald-500',
-                      idle: 'bg-amber-500',
-                      dnd: 'bg-rose-500',
-                      offline: 'bg-zinc-500',
-                    };
-                    return (
-                      <button
-                        key={st}
-                        onClick={() => onProfileChange({ ...profile, discordStatus: st })}
-                        className={`w-3.5 h-3.5 rounded-full ${colorMap[st]} transition-transform ${
-                          profile.discordStatus === st ? 'scale-125 ring-2 ring-white/50' : 'opacity-40 hover:opacity-100'
-                        }`}
-                        title={st.toUpperCase()}
-                      />
-                    );
-                  })}
-                </div>
+          <Toggle
+            icon={<BadgeCheck className="w-4 h-4 text-sky-400" />}
+            label="Selo de verificado"
+            checked={profile.isVerified}
+            onChange={(v) => onProfileChange({ ...profile, isVerified: v })}
+          />
+
+          {(currentPlatform === 'linkedin' || currentPlatform === 'all') && (
+            <Toggle
+              icon={<Briefcase className="w-4 h-4 text-emerald-400" />}
+              label="Moldura #OpenToWork"
+              checked={profile.openToWork}
+              onChange={(v) => onProfileChange({ ...profile, openToWork: v })}
+            />
+          )}
+
+          {(currentPlatform === 'discord' || currentPlatform === 'all') && (
+            <div>
+              <SectionLabel>Status no Discord</SectionLabel>
+              <div className="grid grid-cols-4 gap-1.5">
+                {DISCORD_STATUSES.map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => onProfileChange({ ...profile, discordStatus: st.id })}
+                    aria-pressed={profile.discordStatus === st.id}
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs transition-colors ${
+                      profile.discordStatus === st.id
+                        ? 'border-zinc-600 bg-zinc-800 text-white'
+                        : 'border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${st.color}`} />
+                    {st.label}
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 };
+
+const Toggle: React.FC<{ icon: React.ReactNode; label: string; checked: boolean; onChange: (v: boolean) => void }> = ({
+  icon,
+  label,
+  checked,
+  onChange,
+}) => (
+  <button
+    role="switch"
+    aria-checked={checked}
+    onClick={() => onChange(!checked)}
+    className="flex items-center justify-between w-full text-sm text-zinc-200"
+  >
+    <span className="flex items-center gap-2">
+      {icon}
+      {label}
+    </span>
+    <span
+      className={`relative w-9 h-5 rounded-full transition-colors ${checked ? 'bg-violet-500' : 'bg-zinc-700'}`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-4' : ''
+        }`}
+      />
+    </span>
+  </button>
+);

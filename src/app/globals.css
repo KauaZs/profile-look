@@ -9,26 +9,100 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #090a0c;
+  background-color: #09090b;
   color: #ededed;
   overflow-x: hidden;
 }
 
+@layer components {
+  .panel {
+    @apply bg-[#111113] border border-white/[0.07] rounded-2xl shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_20px_40px_-24px_rgba(0,0,0,0.8)];
+  }
+
+  .icon-btn {
+    @apply w-8 h-8 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white hover:border-zinc-700 flex items-center justify-center transition-colors;
+  }
+
+  .action-btn {
+    @apply flex items-center justify-center gap-1.5 py-2 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white hover:border-zinc-700 text-xs font-medium transition-colors;
+  }
+
+  .action-btn-active {
+    @apply border-violet-500/60 bg-violet-500/15 text-violet-200;
+  }
+
+  .checkerboard {
+    background-color: #18181b;
+    background-image:
+      linear-gradient(45deg, #27272a 25%, transparent 25%),
+      linear-gradient(-45deg, #27272a 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #27272a 75%),
+      linear-gradient(-45deg, transparent 75%, #27272a 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+
+  .stage-bg {
+    background-color: #0d0d10;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+/* Range sliders */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #27272a;
+  cursor: pointer;
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.35), 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.15s;
+}
+.range:hover::-webkit-slider-thumb,
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.45), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.35);
+}
+.range:focus {
+  outline: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #090a0c;
+  background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
   background: #27272a;
-  border-radius: 3px;
+  border-radius: 999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
 }
