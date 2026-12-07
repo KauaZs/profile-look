@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Download, Check, Loader2, ImageDown, ShieldCheck, Sparkles, Play } from 'lucide-react';
 import type { SocialPlatform, ImageAdjustments, UserProfileData } from '../types';
-import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS, DEFAULT_ADJUSTMENTS } from '../constants/presets';
+import { PRESET_AVATARS, DEFAULT_PROFILE, PLATFORM_SPECS, DEFAULT_ADJUSTMENTS, resetFraming } from '../constants/presets';
 import { Header } from '../components/Header';
 import { NetworkSelector } from '../components/NetworkSelector';
-import { PhotoEditor } from '../components/PhotoEditor';
+import { PhotoEditor, type EditorTab } from '../components/PhotoEditor';
+import { FramingChecks } from '../components/FramingChecks';
+import { Toast, type ToastData } from '../components/Toast';
 import { InstagramMockup } from '../components/mockups/InstagramMockup';
 import { TwitterMockup } from '../components/mockups/TwitterMockup';
 import { DiscordMockup } from '../components/mockups/DiscordMockup';
@@ -16,7 +18,10 @@ import { WhatsAppMockup } from '../components/mockups/WhatsAppMockup';
 import { YouTubeMockup } from '../components/mockups/YouTubeMockup';
 import { MatrixOverview } from '../components/mockups/MatrixOverview';
 import { generateCroppedImage, downloadDataUrl } from '../utils/imageExport';
-import { autoFrame, DETECTION_LABEL } from '../utils/autoFrame';
+import { framingFor, detectionLabel } from '../utils/autoFrame';
+import { autoRing } from '../utils/colorAnalysis';
+import { computeChecks, type CheckFix } from '../utils/checks';
+import { analyzeImage, useImageAnalysis } from '../hooks/useImageAnalysis';
 import { StoriesPlayer } from '../components/StoriesPlayer';
 
 const exportSizeFor = (platform: SocialPlatform) => {
@@ -47,23 +52,51 @@ export default function Home() {
   const [storiesOpen, setStoriesOpen] = useState(false);
   const [undoAdjustments, setUndoAdjustments] = useState<ImageAdjustments | null>(null);
 
-  /** Detects the face / subject and frames it. Returns false if it failed. */
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const [editorTab, setEditorTab] = useState<EditorTab>('enquadrar');
+  const { analysis, isAnalyzing } = useImageAnalysis(imageSrc);
+
+  // Latest values for async callbacks.
+  const adjRef = useRef(adjustments);
+  const srcRef = useRef(imageSrc);
+  useLayoutEffect(() => {
+    adjRef.current = adjustments;
+    srcRef.current = imageSrc;
+  });
+
+  const closeToast = useCallback(() => setToast(null), []);
+  const notify = useCallback((message: string, detail: string | undefined, undoTo?: ImageAdjustments) => {
+    setToast({
+      id: Date.now(),
+      message,
+      detail,
+      actionLabel: undoTo ? 'Desfazer' : undefined,
+      onAction: undoTo ? () => setAdjustments(undoTo) : undefined,
+    });
+  }, []);
+
+  /** Detects the face / subject and frames it. */
   const runAutoFrame = async () => {
     setAutoBusy(true);
     try {
-      const before = adjustments;
-      const result = await autoFrame(imageSrc, adjustments);
+      const a = await analyzeImage(imageSrc);
+      const before = adjRef.current;
+      setAdjustments(framingFor(a.detection, before, { straighten: true }));
       setUndoAdjustments(before);
-      setAdjustments(result.adjustments);
-      setAutoNote(DETECTION_LABEL[result.detection.method]);
-      return true;
+      setAutoNote(detectionLabel(a.detection));
+      return { before, label: detectionLabel(a.detection) };
     } catch (err) {
       console.error('Erro no enquadramento automático:', err);
       setAutoNote(undefined);
-      return false;
+      return null;
     } finally {
       setAutoBusy(false);
     }
+  };
+
+  const handleAutoFrame = async () => {
+    const r = await runAutoFrame();
+    if (r) notify('Enquadrado automaticamente', r.label, r.before);
   };
 
   const runAutoMode = async () => {
@@ -71,13 +104,68 @@ export default function Home() {
     setStoriesOpen(true);
   };
 
-  const loadFile = useCallback(async (file: File) => {
-    if (!file.type.startsWith('image/')) return;
-    const src = await readFile(file);
-    setImageSrc(src);
-    setAdjustments(DEFAULT_ADJUSTMENTS);
-    setUndoAdjustments(null);
-  }, []);
+  const handleAutoStyle = () => {
+    const colors = analysis?.colors;
+    if (!colors) return;
+    const before = adjustments;
+    setAdjustments({
+      ...adjustments,
+      filters: colors.autoFilters,
+      ring: autoRing(colors, adjustments.ring),
+      backgroundColor: colors.background,
+    });
+    notify('Estilo automático aplicado', 'Cores corrigidas, anel e fundo com as cores da foto', before);
+  };
+
+  const handleFix = (fix: CheckFix) => {
+    if (!analysis) return;
+    const before = adjustments;
+    setAdjustments(
+      framingFor(
+        analysis.detection,
+        before,
+        fix === 'straighten'
+          ? { straighten: true, maxStraighten: 45 }
+          : // Keep a rotation the user chose; otherwise level small tilts.
+            before.rotation !== 0
+            ? { keepRotation: true }
+            : { straighten: true },
+      ),
+    );
+    notify(fix === 'straighten' ? 'Foto endireitada' : 'Enquadramento corrigido', undefined, before);
+  };
+
+  /** New photo: reset the framing (style is kept) and frame it automatically. */
+  const changeImage = useCallback(
+    async (src: string) => {
+      const base = resetFraming(adjRef.current);
+      setImageSrc(src);
+      setAdjustments(base);
+      setUndoAdjustments(null);
+      setAutoNote(undefined);
+      setEditorTab('enquadrar');
+      try {
+        const a = await analyzeImage(src);
+        // Skip if the user moved on or already started adjusting by hand.
+        if (srcRef.current !== src || adjRef.current !== base) return;
+        setAdjustments(framingFor(a.detection, base, { straighten: true }));
+        setAutoNote(detectionLabel(a.detection));
+        const isFace = a.detection.method === 'face' || a.detection.method === 'skin';
+        notify(isFace ? 'Enquadrado automaticamente' : 'Centralizado automaticamente', detectionLabel(a.detection), base);
+      } catch (err) {
+        console.error('Erro ao analisar a foto:', err);
+      }
+    },
+    [notify],
+  );
+
+  const loadFile = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith('image/')) return;
+      changeImage(await readFile(file));
+    },
+    [changeImage],
+  );
 
   // Paste an image from anywhere on the page.
   useEffect(() => {
@@ -147,6 +235,17 @@ export default function Home() {
   };
 
   const currentSpec = selectedPlatform !== 'all' ? PLATFORM_SPECS[selectedPlatform] : null;
+  const checks = useMemo(
+    () =>
+      computeChecks(
+        analysis?.detection ?? null,
+        adjustments,
+        profile,
+        selectedPlatform,
+        currentSpec ? parseInt(currentSpec.recommendedSize, 10) || 400 : 400,
+      ),
+    [analysis, adjustments, profile, selectedPlatform, currentSpec],
+  );
   const mockupProps = { imageSrc, adjustments, profile };
 
   return (
@@ -203,15 +302,18 @@ export default function Home() {
 
             <PhotoEditor
               imageSrc={imageSrc}
-              onImageChange={setImageSrc}
+              onPickPreset={changeImage}
               onFileSelected={loadFile}
-              onAutoFrame={runAutoFrame}
-              isAutoFraming={autoBusy}
+              onAutoFrame={handleAutoFrame}
+              onAutoStyle={handleAutoStyle}
+              analysis={analysis}
+              isAnalyzing={isAnalyzing}
+              activeTab={editorTab}
+              onTabChange={setEditorTab}
               adjustments={adjustments}
               onAdjustmentsChange={setAdjustments}
               profile={profile}
               onProfileChange={setProfile}
-              currentPlatform={selectedPlatform}
             />
 
             <button
@@ -256,6 +358,8 @@ export default function Home() {
                   <span className="basis-full text-zinc-500 leading-relaxed">{currentSpec.description}</span>
                 </div>
               )}
+
+              <FramingChecks checks={checks} isAnalyzing={isAnalyzing} onFix={handleFix} />
 
               <div className="px-2 py-4 sm:p-8 flex items-center justify-center min-h-[560px]">
                 {selectedPlatform === 'all' && (
@@ -307,6 +411,8 @@ export default function Home() {
           }}
         />
       )}
+
+      <Toast toast={toast} onClose={closeToast} />
 
       {/* Drop overlay */}
       {isDraggingFile && (

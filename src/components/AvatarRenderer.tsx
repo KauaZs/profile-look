@@ -1,5 +1,34 @@
-import React from 'react';
-import type { ImageAdjustments } from '../types';
+import React, { useId } from 'react';
+import type { AvatarRing, ImageAdjustments } from '../types';
+import { cssFilter } from '../utils/geometry';
+
+/** The decorative ring, drawn as in the export (see utils/imageExport). */
+export const RingOverlay: React.FC<{ ring: AvatarRing | undefined }> = ({ ring }) => {
+  // useId() may contain characters that break url(#…) references.
+  const id = 'ring' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!ring || ring.style === 'none' || ring.width <= 0) return null;
+  const w = ring.width;
+  return (
+    <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
+      {ring.style === 'gradient' && (
+        <defs>
+          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
+            <stop offset="0" stopColor={ring.color} />
+            <stop offset="1" stopColor={ring.color2} />
+          </linearGradient>
+        </defs>
+      )}
+      <circle
+        cx="50"
+        cy="50"
+        r={50 - w / 2}
+        fill="none"
+        stroke={ring.style === 'gradient' ? `url(#${id})` : ring.color}
+        strokeWidth={w}
+      />
+    </svg>
+  );
+};
 
 interface AvatarRendererProps {
   imageSrc: string;
@@ -43,6 +72,7 @@ export const AvatarRenderer: React.FC<AvatarRendererProps> = ({
             // Keep the complete source inside the transformable image box so
             // zoom and pan can move the crop window across the full photo.
             objectFit: 'contain',
+            filter: cssFilter(adjustments.filters),
             transform: `translate(${adjustments.x}%, ${adjustments.y}%) scale(${adjustments.zoom}) rotate(${adjustments.rotation}deg) ${
               adjustments.flipHorizontal ? 'scaleX(-1)' : ''
             }`,
@@ -50,6 +80,8 @@ export const AvatarRenderer: React.FC<AvatarRendererProps> = ({
           draggable={false}
         />
       </div>
+
+      <RingOverlay ring={adjustments.ring} />
 
       {/* LinkedIn #OpenToWork frame overlay */}
       {showOpenToWork && (
